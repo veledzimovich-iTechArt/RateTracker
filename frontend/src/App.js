@@ -1,0 +1,237 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { format, parseISO } from 'date-fns';
+
+const API_BASE_URL = 'http://localhost:8000';
+
+function App() {
+  const [exchangeRates, setExchangeRates] = useState([]);
+  const [latestRate, setLatestRate] = useState(null);
+  const [selectedPeriod, setSelectedPeriod] = useState('1day');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [isDarkMode, setIsDarkMode] = useState(true); // Default to dark mode
+
+  // Helper function to safely parse timestamps
+  const safeParseTimestamp = (timestamp) => {
+    if (!timestamp) {
+      return null;
+    }
+
+    // Convert to string if it's not already
+    const timestampStr = String(timestamp);
+
+    // Handle timestamp parsing - add 'Z' if no timezone info
+    let safeTimestamp = timestampStr;
+    if (!safeTimestamp.endsWith('Z') && !safeTimestamp.includes('+') && !safeTimestamp.includes('-', 10)) {
+      safeTimestamp = safeTimestamp + 'Z';
+    }
+
+    try {
+      const parsed = parseISO(safeTimestamp);
+
+      // Check if the parsed date is valid
+      if (isNaN(parsed.getTime())) {
+        return null;
+      }
+
+      return parsed;
+    } catch (error) {
+      console.error('Error parsing timestamp:', timestamp, error);
+      return null;
+    }
+  };
+
+  const fetchExchangeRates = useCallback(async (period) => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const [ratesResponse, latestResponse] = await Promise.all([
+        axios.get(`${API_BASE_URL}/api/exchange-rates?period=${period}`),
+        axios.get(`${API_BASE_URL}/api/exchange-rates/latest`)
+      ]);
+
+      // Format data for chart
+      const formattedRates = ratesResponse.data.map(rate => {
+        const parsedDate = safeParseTimestamp(rate.timestamp);
+
+        let formattedTime = 'Invalid Date';
+        if (parsedDate) {
+          try {
+            formattedTime = format(parsedDate, period === '1day' ? 'HH:mm' : 'MMM dd');
+          } catch (formatError) {
+            console.error('Error formatting date:', formatError);
+            formattedTime = 'Format Error';
+          }
+        }
+
+        return {
+          timestamp: rate.timestamp,
+          rate: rate.rate,
+          formattedTime: formattedTime
+        };
+      });
+
+      setExchangeRates(formattedRates);
+      setLatestRate(latestResponse.data);
+    } catch (err) {
+      console.error('Error fetching exchange rates:', err);
+      setError('Failed to fetch exchange rates. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchExchangeRates(selectedPeriod);
+  }, [selectedPeriod, fetchExchangeRates]);
+
+  const handlePeriodChange = (period) => {
+    setSelectedPeriod(period);
+  };
+
+  const toggleTheme = () => {
+    setIsDarkMode(!isDarkMode);
+  };
+
+
+  const formatTooltipLabel = (label) => {
+    const parsedDate = safeParseTimestamp(label);
+    if (!parsedDate) return 'Invalid Date';
+
+    try {
+      if (selectedPeriod === '1day') {
+        return format(parsedDate, 'MMM dd, HH:mm');
+      } else {
+        return format(parsedDate, 'MMM dd, yyyy');
+      }
+    } catch (formatError) {
+      console.error('Error formatting tooltip date:', formatError);
+      return 'Format Error';
+    }
+  };
+
+  return (
+    <div className={`container ${isDarkMode ? 'dark-mode' : 'light-mode'}`}>
+      <div className="header">
+        <div className="header-content">
+          <div className="header-text">
+            <h1>USD to PLN Exchange Rate Tracker</h1>
+            <p>Real-time exchange rate monitoring with historical data visualization</p>
+          </div>
+          <button
+            className={`theme-toggle ${isDarkMode ? 'dark' : 'light'}`}
+            onClick={toggleTheme}
+            title={`Switch to ${isDarkMode ? 'light' : 'dark'} mode`}
+          >
+            {isDarkMode ? '☀️' : '🌙'}
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="latest-rate">
+          {latestRate && (
+            <>
+              <h2>Current Rate</h2>
+              <div className="rate-value">
+                1 USD = {latestRate.rate.toFixed(4)} PLN
+              </div>
+              <div className="rate-label">
+                Last updated: {(() => {
+                  const parsedDate = safeParseTimestamp(latestRate.timestamp);
+                  if (parsedDate) {
+                    try {
+                      return format(parsedDate, 'MMM dd, yyyy HH:mm');
+                    } catch (formatError) {
+                      console.error('Error formatting latest rate date:', formatError);
+                      return 'Format Error';
+                    }
+                  }
+                  return 'Invalid Date';
+                })()}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="controls">
+          <button
+            className={`period-button ${selectedPeriod === '1day' ? 'active' : ''}`}
+            onClick={() => handlePeriodChange('1day')}
+          >
+            Last 24 Hours
+          </button>
+          <button
+            className={`period-button ${selectedPeriod === '1week' ? 'active' : ''}`}
+            onClick={() => handlePeriodChange('1week')}
+          >
+            Last 7 Days
+          </button>
+        </div>
+
+        <div className="chart-container">
+          {loading && <div className="loading">Loading exchange rate data...</div>}
+
+          {error && <div className="error">{error}</div>}
+
+          {!loading && !error && exchangeRates.length === 0 && (
+            <div className="no-data">No exchange rate data available for the selected period.</div>
+          )}
+
+          {!loading && !error && exchangeRates.length > 0 && (
+            <>
+              <h3 style={{
+                marginBottom: '20px',
+                color: isDarkMode ? '#e2e8f0' : '#2d3748',
+                textAlign: 'center',
+                transition: 'color 0.3s ease'
+              }}>
+                Exchange Rate History - {selectedPeriod === '1day' ? 'Last 24 Hours' : 'Last 7 Days'}
+              </h3>
+              <ResponsiveContainer width="100%" height={400}>
+                <LineChart data={exchangeRates}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? "#4a5568" : "#e2e8f0"} />
+                  <XAxis
+                    dataKey="formattedTime"
+                    stroke={isDarkMode ? "#a0aec0" : "#718096"}
+                    fontSize={12}
+                  />
+                  <YAxis
+                    stroke={isDarkMode ? "#a0aec0" : "#718096"}
+                    fontSize={12}
+                    domain={['dataMin - 0.01', 'dataMax + 0.01']}
+                    tickFormatter={(value) => value.toFixed(4)}
+                  />
+                  <Tooltip
+                    formatter={(value) => [`${value.toFixed(4)} PLN`, 'Rate']}
+                    labelFormatter={formatTooltipLabel}
+                    contentStyle={{
+                      backgroundColor: isDarkMode ? '#2d3748' : 'white',
+                      border: isDarkMode ? '1px solid #4a5568' : '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      boxShadow: isDarkMode ? '0 4px 12px rgba(0, 0, 0, 0.3)' : '0 4px 12px rgba(0, 0, 0, 0.1)',
+                      color: isDarkMode ? '#e2e8f0' : '#2d3748'
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="rate"
+                    stroke="#667eea"
+                    strokeWidth={3}
+                    dot={{ fill: '#667eea', strokeWidth: 2, r: 4 }}
+                    activeDot={{ r: 6, stroke: '#667eea', strokeWidth: 2 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;
