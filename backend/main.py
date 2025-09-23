@@ -95,17 +95,46 @@ async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
         now = datetime.utcnow()
         if period == "1day":
             start_time = now - timedelta(days=1)
+            # For 1 day, return all individual entries
+            rates = db.query(ExchangeRate).filter(
+                ExchangeRate.timestamp >= start_time,
+                ExchangeRate.from_currency == "USD",
+                ExchangeRate.to_currency == "PLN"
+            ).order_by(ExchangeRate.timestamp.asc()).all()
+
         elif period == "1week":
             start_time = now - timedelta(weeks=1)
+            # For 1 week, group by day and calculate average
+            from sqlalchemy import func, text
+
+            # Query to get daily averages using SQLite date function
+            daily_averages = db.query(
+                func.date(ExchangeRate.timestamp).label('date'),
+                func.avg(ExchangeRate.rate).label('avg_rate'),
+                func.min(ExchangeRate.timestamp).label('first_timestamp')
+            ).filter(
+                ExchangeRate.timestamp >= start_time,
+                ExchangeRate.from_currency == "USD",
+                ExchangeRate.to_currency == "PLN"
+            ).group_by(
+                func.date(ExchangeRate.timestamp)
+            ).order_by('date').all()
+
+            # Convert to ExchangeRate objects
+            rates = []
+            for avg in daily_averages:
+                # Create a new ExchangeRate object with the average rate
+                rate = ExchangeRate(
+                    id=0,  # Will be set by database
+                    from_currency="USD",
+                    to_currency="PLN",
+                    rate=float(avg.avg_rate),
+                    timestamp=avg.first_timestamp  # Use first timestamp of the day
+                )
+                rates.append(rate)
+
         else:
             raise HTTPException(status_code=400, detail="Invalid period. Use '1day' or '1week'")
-
-        # Query database
-        rates = db.query(ExchangeRate).filter(
-            ExchangeRate.timestamp >= start_time,
-            ExchangeRate.from_currency == "USD",
-            ExchangeRate.to_currency == "PLN"
-        ).order_by(ExchangeRate.timestamp.asc()).all()
 
         return rates
     finally:
