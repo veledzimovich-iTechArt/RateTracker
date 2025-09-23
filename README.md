@@ -24,57 +24,64 @@ A real-time exchange rate tracking application built with FastAPI and React that
 - **Axios**: HTTP client for API requests
 - **Date-fns**: Modern JavaScript date utility library
 
-## Installation & Setup
+## Quick Start
 
 ### Prerequisites
 - Python 3.8+
 - Node.js 16+
 - npm or yarn
 
-### Backend Setup
+### Easy Setup & Run
 
 1. Navigate to the project root directory:
 ```bash
 cd /Users/aliaksandr/Documents/AWS/ReactAI
 ```
 
-2. Create a virtual environment:
+2. Install dependencies:
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-3. Install Python dependencies:
-```bash
+# Install Python dependencies
 pip install -r requirements.txt
+
+# Install Node.js dependencies
+cd frontend && npm install && cd ..
 ```
 
-4. Start the FastAPI backend:
+3. Start the application:
+```bash
+./run.sh
+```
+
+4. Access the application:
+- **Frontend UI**: http://localhost:3000
+- **Backend API**: http://localhost:8000
+- **API Documentation**: http://localhost:8000/docs
+
+5. Stop the application:
+```bash
+./stop.sh
+```
+
+6. Check application status:
+```bash
+./status.sh
+```
+
+### Manual Setup (Alternative)
+
+If you prefer to run the services manually:
+
+#### Backend Setup
 ```bash
 cd backend
-python main.py
+python3 -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-The backend will be available at `http://localhost:8000`
-
-### Frontend Setup
-
-1. Navigate to the frontend directory:
+#### Frontend Setup
 ```bash
 cd frontend
-```
-
-2. Install Node.js dependencies:
-```bash
-npm install
-```
-
-3. Start the React development server:
-```bash
 npm start
 ```
-
-The frontend will be available at `http://localhost:3000`
 
 ## API Endpoints
 
@@ -126,6 +133,10 @@ ReactAI/
 │   │   ├── index.js         # React entry point
 │   │   └── index.css        # Global styles
 │   └── package.json
+├── logs/                    # Application logs (created automatically)
+├── run.sh                   # Start script
+├── stop.sh                  # Stop script
+├── status.sh                # Status check script
 ├── requirements.txt         # Python dependencies
 └── README.md
 ```
