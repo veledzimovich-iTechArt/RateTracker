@@ -15,8 +15,10 @@ A real-time exchange rate tracking application built with FastAPI and React that
 ### Backend
 - **FastAPI**: Modern, fast web framework for building APIs
 - **SQLAlchemy**: SQL toolkit and ORM
-- **APScheduler**: Advanced Python Scheduler for periodic tasks
-- **SQLite**: Lightweight database (easily configurable for PostgreSQL)
+- **APScheduler**: Advanced Python Scheduler for periodic tasks (local only)
+- **SQLite**: Lightweight database for local development
+- **DynamoDB**: Serverless database for AWS deployment
+- **Mangum**: ASGI adapter for AWS Lambda
 
 ### Frontend
 - **React**: JavaScript library for building user interfaces
@@ -119,25 +121,34 @@ The application uses [exchangerate-api.com](https://exchangerate-api.com/) which
 
 ```
 ReactAI/
+├── aws/                     # AWS deployment files
+│   ├── deploy.sh           # Deployment script
+│   ├── setup-credentials.sh # AWS credentials setup
+│   ├── cloudformation.yaml  # Infrastructure as code
+│   └── README.md           # AWS deployment guide
 ├── backend/
-│   ├── main.py              # FastAPI application
-│   ├── database.py          # Database configuration
-│   ├── models.py            # SQLAlchemy models
-│   ├── schemas.py           # Pydantic schemas
-│   └── config.py            # Configuration settings
+│   ├── main.py             # FastAPI application
+│   ├── database.py         # Database configuration
+│   ├── dynamodb_client.py  # DynamoDB client for AWS
+│   ├── lambda_handler.py   # AWS Lambda handler
+│   ├── models.py           # SQLAlchemy models
+│   ├── schemas.py          # Pydantic schemas
+│   └── config.py           # Configuration settings
 ├── frontend/
 │   ├── public/
 │   │   └── index.html
 │   ├── src/
-│   │   ├── App.js           # Main React component
-│   │   ├── index.js         # React entry point
-│   │   └── index.css        # Global styles
+│   │   ├── App.js          # Main React component
+│   │   ├── index.js        # React entry point
+│   │   └── index.css       # Global styles
 │   └── package.json
 ├── logs/                    # Application logs (created automatically)
-├── run.sh                   # Start script
-├── stop.sh                  # Stop script
-├── status.sh                # Status check script
-├── requirements.txt         # Python dependencies
+├── run.sh                   # Start script (local)
+├── stop.sh                  # Stop script (local)
+├── status.sh                # Status check script (local)
+├── requirements.txt         # Python dependencies (local)
+├── requirements-lambda.txt  # Python dependencies (AWS Lambda)
+├── DEPLOYMENT.md           # Deployment guide
 └── README.md
 ```
 
@@ -173,15 +184,40 @@ ReactAI/
 
 ## Deployment
 
-### Backend Deployment
-- Deploy to platforms like Heroku, Railway, or AWS
-- Set environment variables for database and other configurations
-- Use a production WSGI server like Gunicorn
+### AWS Serverless Deployment (Recommended)
 
-### Frontend Deployment
-- Build the React app: `npm run build`
-- Deploy the `build/` folder to static hosting services like Netlify or Vercel
-- Update the API base URL for production
+The application can be deployed to AWS using a serverless architecture:
+
+- **AWS Lambda**: Backend API
+- **API Gateway**: REST API endpoint
+- **S3**: Frontend static hosting
+- **DynamoDB**: Database (Free Tier friendly)
+- **EventBridge**: Scheduled tasks
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed deployment instructions.
+
+Quick deployment:
+```bash
+# 1. Configure AWS credentials
+./aws/setup-credentials.sh
+
+# 2. Deploy to AWS
+./aws/deploy.sh
+```
+
+The application automatically detects the environment:
+- **Local**: Uses SQLite + APScheduler
+- **AWS**: Uses DynamoDB + EventBridge
+
+### Local Development
+- Backend: Uses SQLite database
+- Frontend: Runs on `http://localhost:3000`
+- API: Runs on `http://localhost:8000`
+
+### Other Deployment Options
+- Deploy to platforms like Heroku, Railway, or other cloud providers
+- Set environment variables for database and other configurations
+- Use a production WSGI server like Gunicorn for traditional deployments
 
 ## License
 

@@ -3,7 +3,33 @@ import axios from 'axios';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { format, parseISO } from 'date-fns';
 
-const API_BASE_URL = 'http://localhost:8000';
+// Detect environment and set API URL
+const getApiBaseUrl = () => {
+  // Check for explicit environment variable first
+  if (process.env.REACT_APP_API_URL) {
+    return process.env.REACT_APP_API_URL;
+  }
+
+  // Check if we're in production (built app)
+  if (process.env.NODE_ENV === 'production') {
+    // In production, try to detect if we're on S3 and construct API Gateway URL
+    // This is a fallback - ideally REACT_APP_API_URL should be set during build
+    const hostname = window.location.hostname;
+    if (hostname.includes('s3-website') || hostname.includes('s3.')) {
+      // Extract region from hostname if possible, default to us-east-1
+      const region = 'us-east-1'; // Default region, should be set via env var
+      // Note: This is a simplified approach. In practice, set REACT_APP_API_URL during build
+      return `https://YOUR_API_ID.execute-api.${region}.amazonaws.com/prod`;
+    }
+    // If not on S3, assume same origin
+    return window.location.origin;
+  }
+
+  // Development - use localhost
+  return 'http://localhost:8000';
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 function App() {
   const [exchangeRates, setExchangeRates] = useState([]);

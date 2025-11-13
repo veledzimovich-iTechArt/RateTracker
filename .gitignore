@@ -132,3 +132,10 @@ jspm_packages/
 .mypy_cache/
 .dmypy.json
 dmypy.json
+
+# AWS Deployment artifacts
+aws/lambda-package/
+aws/lambda-venv/
+aws/lambda-deployment.zip
+aws/.env
+frontend/.env.production

@@ -3,31 +3,43 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from typing import List
+from decimal import Decimal
 import httpx
 import asyncio
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.interval import IntervalTrigger
-
-from database import get_db, engine
+import os
+from database import get_db, engine, USE_DYNAMODB, IS_AWS
 from models import Base, ExchangeRate
 from schemas import ExchangeRateResponse, ExchangeRateCreate
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
+# Only initialize scheduler for local development
+if not IS_AWS:
+    from apscheduler.schedulers.asyncio import AsyncIOScheduler
+    from apscheduler.triggers.interval import IntervalTrigger
+    scheduler = AsyncIOScheduler()
+else:
+    scheduler = None
+
+# Create database tables only for SQLite
+if not USE_DYNAMODB and engine:
+    Base.metadata.create_all(bind=engine)
+
+# Get allowed origins from environment or default to localhost
+# For AWS, allow all origins (or specify S3 website URL)
+if IS_AWS:
+    ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*").split(",")
+else:
+    ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 
 app = FastAPI(title="Exchange Rate Tracker", version="1.0.0")
 
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],  # React dev server
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Initialize scheduler
-scheduler = AsyncIOScheduler()
 
 async def fetch_exchange_rate():
     """Fetch USD to PLN exchange rate from free API"""
@@ -40,20 +52,28 @@ async def fetch_exchange_rate():
             if response.status_code == 200 and "rates" in data:
                 pln_rate = data["rates"].get("PLN")
                 if pln_rate:
-                    # Store in database
-                    db = next(get_db())
-                    try:
-                        exchange_rate = ExchangeRate(
-                            from_currency="USD",
-                            to_currency="PLN",
-                            rate=pln_rate,
-                            timestamp=datetime.utcnow()
-                        )
-                        db.add(exchange_rate)
-                        db.commit()
-                        print(f"Stored exchange rate: 1 USD = {pln_rate} PLN")
-                    finally:
-                        db.close()
+                    timestamp = datetime.utcnow()
+
+                    if USE_DYNAMODB:
+                        # Store in DynamoDB
+                        from dynamodb_client import store_exchange_rate
+                        store_exchange_rate("USD", "PLN", pln_rate, timestamp)
+                        print(f"Stored exchange rate in DynamoDB: 1 USD = {pln_rate} PLN")
+                    else:
+                        # Store in SQLite
+                        db = next(get_db())
+                        try:
+                            exchange_rate = ExchangeRate(
+                                from_currency="USD",
+                                to_currency="PLN",
+                                rate=pln_rate,
+                                timestamp=timestamp
+                            )
+                            db.add(exchange_rate)
+                            db.commit()
+                            print(f"Stored exchange rate: 1 USD = {pln_rate} PLN")
+                        finally:
+                            db.close()
                 else:
                     print("PLN rate not found in response")
             else:
@@ -61,25 +81,27 @@ async def fetch_exchange_rate():
     except Exception as e:
         print(f"Error fetching exchange rate: {e}")
 
-@app.on_event("startup")
-async def startup_event():
-    """Start the scheduler when the app starts"""
-    scheduler.add_job(
-        fetch_exchange_rate,
-        trigger=IntervalTrigger(minutes=5),
-        id="fetch_exchange_rate",
-        name="Fetch USD to PLN exchange rate every 5 minutes",
-        replace_existing=True
-    )
-    scheduler.start()
+# Only use scheduler for local development
+if not IS_AWS and scheduler:
+    @app.on_event("startup")
+    async def startup_event():
+        """Start the scheduler when the app starts (local only)"""
+        scheduler.add_job(
+            fetch_exchange_rate,
+            trigger=IntervalTrigger(minutes=5),
+            id="fetch_exchange_rate",
+            name="Fetch USD to PLN exchange rate every 5 minutes",
+            replace_existing=True
+        )
+        scheduler.start()
 
-    # Fetch initial rate
-    await fetch_exchange_rate()
+        # Fetch initial rate
+        await fetch_exchange_rate()
 
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Stop the scheduler when the app shuts down"""
-    scheduler.shutdown()
+    @app.on_event("shutdown")
+    async def shutdown_event():
+        """Stop the scheduler when the app shuts down"""
+        scheduler.shutdown()
 
 @app.get("/")
 async def root():
@@ -88,75 +110,169 @@ async def root():
 @app.get("/api/exchange-rates", response_model=List[ExchangeRateResponse])
 async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
     """Get exchange rates for the specified period"""
-    db = next(get_db())
+    # Calculate time range
+    now = datetime.utcnow()
 
-    try:
-        # Calculate time range
-        now = datetime.utcnow()
+    if USE_DYNAMODB:
+        # Use DynamoDB
+        from dynamodb_client import get_exchange_rates
+        import time
+
         if period == "1day":
-            start_time = now - timedelta(days=1)
-            # For 1 day, return all individual entries
-            rates = db.query(ExchangeRate).filter(
-                ExchangeRate.timestamp >= start_time,
-                ExchangeRate.from_currency == "USD",
-                ExchangeRate.to_currency == "PLN"
-            ).order_by(ExchangeRate.timestamp.asc()).all()
-
+            start_timestamp = int((now - timedelta(days=1)).timestamp())
         elif period == "1week":
-            start_time = now - timedelta(weeks=1)
-            # For 1 week, group by day and calculate average
-            from sqlalchemy import func, text
-
-            # Query to get daily averages using SQLite date function
-            daily_averages = db.query(
-                func.date(ExchangeRate.timestamp).label('date'),
-                func.avg(ExchangeRate.rate).label('avg_rate'),
-                func.min(ExchangeRate.timestamp).label('first_timestamp')
-            ).filter(
-                ExchangeRate.timestamp >= start_time,
-                ExchangeRate.from_currency == "USD",
-                ExchangeRate.to_currency == "PLN"
-            ).group_by(
-                func.date(ExchangeRate.timestamp)
-            ).order_by('date').all()
-
-            # Convert to ExchangeRate objects
-            rates = []
-            for avg in daily_averages:
-                # Create a new ExchangeRate object with the average rate
-                rate = ExchangeRate(
-                    id=0,  # Will be set by database
-                    from_currency="USD",
-                    to_currency="PLN",
-                    rate=float(avg.avg_rate),
-                    timestamp=avg.first_timestamp  # Use first timestamp of the day
-                )
-                rates.append(rate)
-
+            start_timestamp = int((now - timedelta(weeks=1)).timestamp())
         else:
             raise HTTPException(status_code=400, detail="Invalid period. Use '1day' or '1week'")
 
+        items = get_exchange_rates("USD", "PLN", start_timestamp)
+
+        # Convert DynamoDB items to ExchangeRateResponse format
+        rates = []
+        if period == "1day":
+            # Return all individual entries
+            for item in items:
+                # Handle Decimal type for rate
+                rate_value = item['rate']
+                if isinstance(rate_value, Decimal):
+                    rate_value = float(rate_value)
+                else:
+                    rate_value = float(rate_value)
+
+                rate = ExchangeRate(
+                    id=int(item['id'].replace('-', '').replace(' ', ''), 16) % 2147483647,  # Convert UUID to int
+                    from_currency=item['from_currency'],
+                    to_currency=item['to_currency'],
+                    rate=rate_value,
+                    timestamp=datetime.fromtimestamp(int(item['timestamp']))
+                )
+                rates.append(rate)
+        else:  # 1week - group by day
+            from collections import defaultdict
+            daily_rates = defaultdict(list)
+            for item in items:
+                dt = datetime.fromtimestamp(int(item['timestamp']))
+                day_key = dt.date()
+                # Handle Decimal type for rate
+                rate_value = item['rate']
+                if isinstance(rate_value, Decimal):
+                    rate_value = float(rate_value)
+                else:
+                    rate_value = float(rate_value)
+                daily_rates[day_key].append(rate_value)
+
+            for day, day_rates in sorted(daily_rates.items()):
+                avg_rate = sum(day_rates) / len(day_rates)
+                rate = ExchangeRate(
+                    id=0,
+                    from_currency="USD",
+                    to_currency="PLN",
+                    rate=avg_rate,
+                    timestamp=datetime.combine(day, datetime.min.time())
+                )
+                rates.append(rate)
+
         return rates
-    finally:
-        db.close()
+    else:
+        # Use SQLite
+        db = next(get_db())
+        try:
+            if period == "1day":
+                start_time = now - timedelta(days=1)
+                # For 1 day, return all individual entries
+                rates = db.query(ExchangeRate).filter(
+                    ExchangeRate.timestamp >= start_time,
+                    ExchangeRate.from_currency == "USD",
+                    ExchangeRate.to_currency == "PLN"
+                ).order_by(ExchangeRate.timestamp.asc()).all()
+
+            elif period == "1week":
+                start_time = now - timedelta(weeks=1)
+                # For 1 week, group by day and calculate average
+                from sqlalchemy import func, text
+
+                # Query to get daily averages using SQLite date function
+                daily_averages = db.query(
+                    func.date(ExchangeRate.timestamp).label('date'),
+                    func.avg(ExchangeRate.rate).label('avg_rate'),
+                    func.min(ExchangeRate.timestamp).label('first_timestamp')
+                ).filter(
+                    ExchangeRate.timestamp >= start_time,
+                    ExchangeRate.from_currency == "USD",
+                    ExchangeRate.to_currency == "PLN"
+                ).group_by(
+                    func.date(ExchangeRate.timestamp)
+                ).order_by('date').all()
+
+                # Convert to ExchangeRate objects
+                rates = []
+                for avg in daily_averages:
+                    # Create a new ExchangeRate object with the average rate
+                    rate = ExchangeRate(
+                        id=0,  # Will be set by database
+                        from_currency="USD",
+                        to_currency="PLN",
+                        rate=float(avg.avg_rate),
+                        timestamp=avg.first_timestamp  # Use first timestamp of the day
+                    )
+                    rates.append(rate)
+
+            else:
+                raise HTTPException(status_code=400, detail="Invalid period. Use '1day' or '1week'")
+
+            return rates
+        finally:
+            db.close()
 
 @app.get("/api/exchange-rates/latest", response_model=ExchangeRateResponse)
 async def get_latest_exchange_rate():
     """Get the latest exchange rate"""
-    db = next(get_db())
+    if USE_DYNAMODB:
+        # Use DynamoDB
+        from dynamodb_client import get_latest_exchange_rate
+        item = get_latest_exchange_rate("USD", "PLN")
 
-    try:
-        latest_rate = db.query(ExchangeRate).filter(
-            ExchangeRate.from_currency == "USD",
-            ExchangeRate.to_currency == "PLN"
-        ).order_by(ExchangeRate.timestamp.desc()).first()
-
-        if not latest_rate:
+        if not item:
             raise HTTPException(status_code=404, detail="No exchange rates found")
 
+        # Convert DynamoDB item to ExchangeRate
+        # Handle Decimal type for rate
+        rate_value = item['rate']
+        if isinstance(rate_value, Decimal):
+            rate_value = float(rate_value)
+        else:
+            rate_value = float(rate_value)
+
+        latest_rate = ExchangeRate(
+            id=int(item['id'].replace('-', '').replace(' ', ''), 16) % 2147483647,
+            from_currency=item['from_currency'],
+            to_currency=item['to_currency'],
+            rate=rate_value,
+            timestamp=datetime.fromtimestamp(int(item['timestamp']))
+        )
         return latest_rate
-    finally:
-        db.close()
+    else:
+        # Use SQLite
+        db = next(get_db())
+        try:
+            latest_rate = db.query(ExchangeRate).filter(
+                ExchangeRate.from_currency == "USD",
+                ExchangeRate.to_currency == "PLN"
+            ).order_by(ExchangeRate.timestamp.desc()).first()
+
+            if not latest_rate:
+                raise HTTPException(status_code=404, detail="No exchange rates found")
+
+            return latest_rate
+        finally:
+            db.close()
+
+# Add endpoint for scheduled Lambda function (EventBridge trigger)
+@app.post("/api/scheduled-fetch")
+async def scheduled_fetch():
+    """Endpoint for EventBridge to trigger exchange rate fetch"""
+    await fetch_exchange_rate()
+    return {"message": "Exchange rate fetched successfully"}
 
 if __name__ == "__main__":
     import uvicorn
