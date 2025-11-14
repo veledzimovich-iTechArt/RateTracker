@@ -89,13 +89,45 @@ function App() {
       setLoading(true);
       setError(null);
 
-      const [ratesResponse, latestResponse] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/exchange-rates?period=${period}`),
-        axios.get(`${API_BASE_URL}/api/exchange-rates/latest`)
-      ]);
+      let ratesResponse, latestResponse;
+      
+      // Fetch both endpoints, handling errors individually
+      try {
+        ratesResponse = await axios.get(`${API_BASE_URL}/api/exchange-rates?period=${period}`);
+      } catch (err) {
+        // If 404 or empty data, treat as no data available
+        if (err.response && err.response.status === 404) {
+          ratesResponse = { data: [] };
+        } else {
+          throw err;
+        }
+      }
+
+      try {
+        latestResponse = await axios.get(`${API_BASE_URL}/api/exchange-rates/latest`);
+      } catch (err) {
+        // If 404, treat as no data available
+        if (err.response && err.response.status === 404) {
+          latestResponse = { data: null };
+        } else {
+          throw err;
+        }
+      }
+
+      // Check if we have any data
+      const hasRates = ratesResponse.data && ratesResponse.data.length > 0;
+      const hasLatest = latestResponse.data !== null;
+
+      if (!hasRates && !hasLatest) {
+        // No data available - show friendly message
+        setError('No exchange rate data available yet. The first data point will be collected soon.');
+        setExchangeRates([]);
+        setLatestRate(null);
+        return;
+      }
 
       // Format data for chart
-      const formattedRates = ratesResponse.data.map(rate => {
+      const formattedRates = (ratesResponse.data || []).map(rate => {
         const parsedDate = safeParseTimestamp(rate.timestamp);
 
         let formattedTime = 'Invalid Date';
@@ -121,13 +153,16 @@ function App() {
     } catch (err) {
       console.error('Error fetching exchange rates:', err);
       
-      // Handle 404 specifically (no data yet)
-      if (err.response && err.response.status === 404) {
+      // For all errors (404, network, etc.), show friendly message
+      // Only show different message for server errors (500+)
+      if (err.response && err.response.status >= 500) {
+        // Server error - show retry message
+        setError('Failed to fetch exchange rates. Please try again.');
+      } else {
+        // 404, network errors, or other client errors - show friendly no-data message
         setError('No exchange rate data available yet. The first data point will be collected soon.');
         setExchangeRates([]);
         setLatestRate(null);
-      } else {
-        setError('Failed to fetch exchange rates. Please try again.');
       }
     } finally {
       setLoading(false);
