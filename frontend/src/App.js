@@ -111,7 +111,8 @@ function App() {
         return {
           timestamp: rate.timestamp,
           rate: rate.rate,
-          formattedTime: formattedTime
+          formattedTime: formattedTime,
+          parsedDate: parsedDate // Store parsed date for tooltip
         };
       });
 
@@ -138,9 +139,27 @@ function App() {
   };
 
 
-  const formatTooltipLabel = (label) => {
-    const parsedDate = safeParseTimestamp(label);
-    if (!parsedDate) return 'Invalid Date';
+  const formatTooltipLabel = (label, payload) => {
+    // Try to get the parsed date from the payload first
+    let parsedDate = null;
+    if (payload && payload.length > 0 && payload[0].payload && payload[0].payload.parsedDate) {
+      parsedDate = payload[0].payload.parsedDate;
+    }
+    
+    // If not found in payload, try parsing the label (fallback)
+    if (!parsedDate) {
+      // Check if label is a formatted time (like "10:04") or a timestamp
+      // If it looks like a time (HH:mm format), we can't parse it directly
+      if (typeof label === 'string' && /^\d{2}:\d{2}$/.test(label)) {
+        // This is a formatted time, not a timestamp - can't parse it
+        return label;
+      }
+      parsedDate = safeParseTimestamp(label);
+    }
+    
+    if (!parsedDate) {
+      return label || 'Invalid Date';
+    }
 
     try {
       if (selectedPeriod === '1day') {
@@ -150,7 +169,7 @@ function App() {
       }
     } catch (formatError) {
       console.error('Error formatting tooltip date:', formatError);
-      return 'Format Error';
+      return label || 'Format Error';
     }
   };
 
