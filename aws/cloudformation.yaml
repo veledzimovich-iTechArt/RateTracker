@@ -65,7 +65,7 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       FunctionName: exchange-rate-tracker-api
-      Runtime: python3.11
+      Runtime: python3.12
       Handler: lambda_handler.lambda_handler
       Role: !GetAtt LambdaExecutionRole.Arn
       Code:
