@@ -88,9 +88,9 @@ if not IS_AWS and scheduler:
         """Start the scheduler when the app starts (local only)"""
         scheduler.add_job(
             fetch_exchange_rate,
-            trigger=IntervalTrigger(minutes=5),
+            trigger=IntervalTrigger(hours=6),
             id="fetch_exchange_rate",
-            name="Fetch USD to PLN exchange rate every 5 minutes",
+            name="Fetch USD to PLN exchange rate every 6 hours",
             replace_existing=True
         )
         scheduler.start()

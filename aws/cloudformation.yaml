@@ -210,13 +210,13 @@ Resources:
       RestApiId: !Ref ApiGateway
       StageName: prod
 
-  # EventBridge Rule for Scheduled Fetch (every 5 minutes)
+  # EventBridge Rule for Scheduled Fetch (every 6 hours)
   ScheduledFetchRule:
     Type: AWS::Events::Rule
     Properties:
       Name: exchange-rate-scheduled-fetch
-      Description: Trigger exchange rate fetch every 5 minutes
-      ScheduleExpression: rate(5 minutes)
+      Description: Trigger exchange rate fetch every 6 hours
+      ScheduleExpression: rate(6 hours)
       State: ENABLED
       Targets:
         - Arn: !GetAtt ExchangeRateTrackerFunction.Arn
