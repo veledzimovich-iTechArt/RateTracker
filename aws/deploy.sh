@@ -98,13 +98,13 @@ if command -v docker &> /dev/null && docker info &> /dev/null; then
     echo -e "${YELLOW}Using Docker to build Lambda-compatible package...${NC}"
     # Use Docker to install dependencies in a Lambda-compatible environment
     docker run --rm -v "$PROJECT_ROOT:/var/task" \
-        public.ecr.aws/lambda/python:3.11 \
+        public.ecr.aws/lambda/python:3.12 \
         /bin/bash -c "pip install -q -r /var/task/requirements-lambda.txt -t /var/task/aws/lambda-package && chmod -R 755 /var/task/aws/lambda-package"
 else
     echo -e "${YELLOW}Using pip with platform-specific wheels for Lambda...${NC}"
     # Install all dependencies with platform flag to get Linux-compatible wheels
     pip3 install --platform manylinux2014_x86_64 --target "$LAMBDA_PACKAGE_DIR" \
-        --implementation cp --python-version 3.11 --only-binary=:all: --upgrade \
+        --implementation cp --python-version 3.12 --only-binary=:all: --upgrade \
         -r requirements-lambda.txt 2>&1 | grep -v "WARNING: Target directory" || \
     # Fallback: install without platform restriction if binary wheels not available
     pip3 install --target "$LAMBDA_PACKAGE_DIR" --upgrade \
