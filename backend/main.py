@@ -15,8 +15,8 @@ from schemas import ExchangeRateResponse, ExchangeRateCreate
 # Only initialize scheduler for local development
 if not IS_AWS:
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
-    from apscheduler.triggers.interval import IntervalTrigger
-    scheduler = AsyncIOScheduler()
+    from apscheduler.triggers.cron import CronTrigger
+    scheduler = AsyncIOScheduler(timezone='UTC')
 else:
     scheduler = None
 
@@ -39,14 +39,14 @@ async def lifespan(app: FastAPI):
     if not IS_AWS and scheduler:
         scheduler.add_job(
             fetch_exchange_rate,
-            trigger=IntervalTrigger(hours=6),
+            trigger=CronTrigger(hour='0,6,12,18', minute=0, timezone='UTC'),
             id="fetch_exchange_rate",
-            name="Fetch USD to PLN exchange rate every 6 hours",
+            name="Fetch USD to PLN exchange rate at 00:00, 06:00, 12:00, 18:00 UTC",
             replace_existing=True
         )
         scheduler.start()
 
-        # Fetch initial rate
+        # Fetch initial rate on startup
         await fetch_exchange_rate()
 
     yield
