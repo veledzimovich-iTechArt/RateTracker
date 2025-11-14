@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, Field, field_serializer, ConfigDict
 from datetime import datetime
 from typing import Optional
 
@@ -21,5 +21,4 @@ class ExchangeRateResponse(ExchangeRateBase):
             return value.isoformat() + 'Z'
         return value.isoformat()
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

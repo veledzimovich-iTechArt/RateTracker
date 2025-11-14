@@ -177,8 +177,10 @@ from unittest.mock import patch
 @pytest.fixture(autouse=True)
 def disable_startup_events():
     """Disable startup events that insert data into the database"""
-    with patch('main.startup_event') as mock_startup:
-        mock_startup.return_value = None
+    # With lifespan handlers, we patch the scheduler instead
+    with patch('main.scheduler') as mock_scheduler:
+        mock_scheduler.start = lambda: None
+        mock_scheduler.shutdown = lambda: None
         yield
 
 @pytest.fixture(scope="function")

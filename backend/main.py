@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from typing import List
 from decimal import Decimal
+from contextlib import asynccontextmanager
 import httpx
 import asyncio
 import os
@@ -30,7 +31,31 @@ if IS_AWS:
 else:
     ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 
-app = FastAPI(title="Exchange Rate Tracker", version="1.0.0")
+# Lifespan event handler for startup and shutdown
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifespan context manager for startup and shutdown events"""
+    # Startup
+    if not IS_AWS and scheduler:
+        scheduler.add_job(
+            fetch_exchange_rate,
+            trigger=IntervalTrigger(hours=6),
+            id="fetch_exchange_rate",
+            name="Fetch USD to PLN exchange rate every 6 hours",
+            replace_existing=True
+        )
+        scheduler.start()
+
+        # Fetch initial rate
+        await fetch_exchange_rate()
+
+    yield
+
+    # Shutdown
+    if not IS_AWS and scheduler:
+        scheduler.shutdown()
+
+app = FastAPI(title="Exchange Rate Tracker", version="1.0.0", lifespan=lifespan)
 
 # Configure CORS
 app.add_middleware(
@@ -81,27 +106,7 @@ async def fetch_exchange_rate():
     except Exception as e:
         print(f"Error fetching exchange rate: {e}")
 
-# Only use scheduler for local development
-if not IS_AWS and scheduler:
-    @app.on_event("startup")
-    async def startup_event():
-        """Start the scheduler when the app starts (local only)"""
-        scheduler.add_job(
-            fetch_exchange_rate,
-            trigger=IntervalTrigger(hours=6),
-            id="fetch_exchange_rate",
-            name="Fetch USD to PLN exchange rate every 6 hours",
-            replace_existing=True
-        )
-        scheduler.start()
-
-        # Fetch initial rate
-        await fetch_exchange_rate()
-
-    @app.on_event("shutdown")
-    async def shutdown_event():
-        """Stop the scheduler when the app shuts down"""
-        scheduler.shutdown()
+# Scheduler lifecycle is now handled in the lifespan context manager above
 
 @app.get("/")
 async def root():

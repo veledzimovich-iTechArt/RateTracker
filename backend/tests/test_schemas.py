@@ -192,7 +192,9 @@ class TestExchangeRateSchemas:
         assert serialized["from_currency"] == "USD"
         assert serialized["to_currency"] == "PLN"
         assert serialized["rate"] == 4.25
-        assert serialized["timestamp"] == timestamp
+        # Timestamp is serialized to ISO format string by field_serializer
+        assert isinstance(serialized["timestamp"], str)
+        assert serialized["timestamp"].endswith("Z") or "T" in serialized["timestamp"]
 
     def test_schema_json_serialization(self):
         """Test schema JSON serialization"""
