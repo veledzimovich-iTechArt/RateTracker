@@ -8,7 +8,7 @@ This directory contains scripts and templates for deploying the Exchange Rate Tr
 - **API Gateway**: REST API endpoint
 - **S3**: Frontend static hosting
 - **DynamoDB**: Database (serverless, Free Tier friendly)
-- **EventBridge**: Scheduled tasks (fetch exchange rates every 6 hours)
+- **EventBridge**: Scheduled tasks (fetch exchange rates at 00:00, 06:00, 12:00, 18:00 UTC)
 
 ## Prerequisites
 
@@ -194,7 +194,7 @@ aws s3 website s3://YOUR_BUCKET_NAME --index-document index.html
 ## Notes
 
 - The application uses DynamoDB with PAY_PER_REQUEST billing mode (Free Tier friendly)
-- EventBridge triggers the Lambda function every 6 hours to fetch exchange rates
+- EventBridge triggers the Lambda function at fixed times (00:00, 06:00, 12:00, 18:00 UTC) to fetch exchange rates
 - CORS is configured to allow requests from the S3 frontend
 - The frontend automatically detects the environment and uses the appropriate API URL
 

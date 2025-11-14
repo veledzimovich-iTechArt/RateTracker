@@ -1,10 +1,10 @@
 # USD to PLN Exchange Rate Tracker
 
-A real-time exchange rate tracking application built with FastAPI and React that collects USD to PLN exchange rates every 6 hours and displays them with interactive charts.
+A real-time exchange rate tracking application built with FastAPI and React that collects USD to PLN exchange rates at fixed times (00:00, 06:00, 12:00, 18:00 UTC) and displays them with interactive charts.
 
 ## Features
 
-- **Real-time Data Collection**: Automatically fetches USD to PLN exchange rates every 6 hours
+- **Real-time Data Collection**: Automatically fetches USD to PLN exchange rates at fixed times (00:00, 06:00, 12:00, 18:00 UTC)
 - **Historical Visualization**: Interactive charts showing exchange rate trends
 - **Time Period Selection**: View data for the last 24 hours or 7 days
 - **Modern UI**: Beautiful, responsive interface with gradient backgrounds and smooth animations
@@ -155,7 +155,7 @@ ReactAI/
 ## Features in Detail
 
 ### Automatic Data Collection
-- The backend uses APScheduler to fetch exchange rates every 6 hours
+- The backend uses APScheduler to fetch exchange rates at fixed times (00:00, 06:00, 12:00, 18:00 UTC)
 - Data is stored in a SQLite database with timestamps
 - The scheduler starts automatically when the FastAPI server starts
 
