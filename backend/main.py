@@ -46,9 +46,6 @@ async def lifespan(app: FastAPI):
         )
         scheduler.start()
 
-        # Fetch initial rate on startup
-        await fetch_exchange_rate()
-
     yield
 
     # Shutdown
