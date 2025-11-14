@@ -120,7 +120,15 @@ function App() {
       setLatestRate(latestResponse.data);
     } catch (err) {
       console.error('Error fetching exchange rates:', err);
-      setError('Failed to fetch exchange rates. Please try again.');
+      
+      // Handle 404 specifically (no data yet)
+      if (err.response && err.response.status === 404) {
+        setError('No exchange rate data available yet. The first data point will be collected soon.');
+        setExchangeRates([]);
+        setLatestRate(null);
+      } else {
+        setError('Failed to fetch exchange rates. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
