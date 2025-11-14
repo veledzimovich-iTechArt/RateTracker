@@ -49,8 +49,17 @@ function App() {
     const timestampStr = String(timestamp);
 
     // Handle timestamp parsing - add 'Z' if no timezone info
-    let safeTimestamp = timestampStr;
-    if (!safeTimestamp.endsWith('Z') && !safeTimestamp.includes('+') && !safeTimestamp.includes('-', 10)) {
+    let safeTimestamp = timestampStr.trim();
+    
+    // Check if timestamp has timezone indicator
+    // ISO 8601 formats: "2025-11-14T07:46:36Z" or "2025-11-14T07:46:36+00:00" or "2025-11-14T07:46:36-05:00"
+    // Without timezone: "2025-11-14T07:46:36" or "2025-11-14T07:46:36.123456"
+    const endsWithZ = safeTimestamp.endsWith('Z');
+    const hasTimezoneOffset = /[+-]\d{2}:?\d{2}$/.test(safeTimestamp);
+    const hasTimezone = endsWithZ || hasTimezoneOffset;
+    
+    // If no timezone, add 'Z' to indicate UTC
+    if (!hasTimezone) {
       safeTimestamp = safeTimestamp + 'Z';
     }
 
@@ -59,6 +68,7 @@ function App() {
 
       // Check if the parsed date is valid
       if (isNaN(parsed.getTime())) {
+        console.warn('Invalid date parsed:', timestamp, '->', safeTimestamp);
         return null;
       }
 

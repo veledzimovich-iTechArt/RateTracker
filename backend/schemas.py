@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_serializer
 from datetime import datetime
 from typing import Optional
 
@@ -14,8 +14,12 @@ class ExchangeRateResponse(ExchangeRateBase):
     id: int
     timestamp: datetime
 
+    @field_serializer('timestamp')
+    def serialize_timestamp(self, value: datetime) -> str:
+        """Serialize datetime to ISO format with 'Z' suffix if timezone-naive"""
+        if value.tzinfo is None:
+            return value.isoformat() + 'Z'
+        return value.isoformat()
+
     class Config:
         from_attributes = True
-        json_encoders = {
-            datetime: lambda v: v.isoformat()
-        }
