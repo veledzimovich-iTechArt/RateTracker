@@ -14,7 +14,7 @@ This directory contains scripts and templates for deploying the Exchange Rate Tr
 
 1. **AWS Account** with Free Tier access
 2. **AWS CLI** installed and configured
-3. **Python 3.11+** installed
+3. **Python 3.12+** installed (Lambda uses Python 3.12 runtime)
 4. **Node.js and npm** installed
 5. **Zip** utility installed
 
