@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 
 // Detect environment and set API URL
 const getApiBaseUrl = () => {
@@ -46,10 +46,14 @@ function App() {
     }
 
     // Convert to string if it's not already
-    const timestampStr = String(timestamp);
+    const timestampStr = String(timestamp).trim();
+    
+    if (!timestampStr) {
+      return null;
+    }
 
     // Handle timestamp parsing - add 'Z' if no timezone info
-    let safeTimestamp = timestampStr.trim();
+    let safeTimestamp = timestampStr;
     
     // Check if timestamp has timezone indicator
     // ISO 8601 formats: "2025-11-14T07:46:36Z" or "2025-11-14T07:46:36+00:00" or "2025-11-14T07:46:36-05:00"
@@ -64,7 +68,8 @@ function App() {
     }
 
     try {
-      const parsed = parseISO(safeTimestamp);
+      // Use native Date which is more forgiving with ISO formats
+      const parsed = new Date(safeTimestamp);
 
       // Check if the parsed date is valid
       if (isNaN(parsed.getTime())) {
