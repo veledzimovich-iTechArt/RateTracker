@@ -49,6 +49,6 @@ fi
 
 echo ""
 echo "🔧 Commands:"
-echo "   Start:  ./run.sh"
-echo "   Stop:   ./stop.sh"
-echo "   Status: ./status.sh"
+echo "   Start:  ./app_run.sh"
+echo "   Stop:   ./app_stop.sh"
+echo "   Status: ./app_status.sh"

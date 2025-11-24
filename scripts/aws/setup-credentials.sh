@@ -67,9 +67,9 @@ else
             echo "Using default credentials."
             echo ""
             echo "To use a specific profile, run:"
-            echo "  ./aws/setup-credentials.sh <profile-name>"
+            echo "  ./scripts/aws/setup-credentials.sh <profile-name>"
             echo "  or"
-            echo "  export AWS_PROFILE=<profile-name> && ./aws/deploy.sh"
+            echo "  export AWS_PROFILE=<profile-name> && ./scripts/aws/deploy.sh"
             exit 0
         fi
     fi
@@ -134,9 +134,9 @@ if [ -n "$AWS_PROFILE" ]; then
         echo "Profile '$AWS_PROFILE' is ready to use."
         echo ""
         echo "To deploy using this profile, run:"
-        echo "  export AWS_PROFILE=$AWS_PROFILE && ./aws/deploy.sh"
+        echo "  export AWS_PROFILE=$AWS_PROFILE && ./scripts/aws/deploy.sh"
         echo "  or"
-        echo "  ./aws/deploy.sh --profile $AWS_PROFILE"
+        echo "  ./scripts/aws/deploy.sh --profile $AWS_PROFILE"
     else
         echo "❌ Failed to verify AWS credentials for profile '$AWS_PROFILE'."
         exit 1
@@ -147,7 +147,7 @@ else
         echo ""
         aws sts get-caller-identity
         echo ""
-        echo "You can now run ./aws/deploy.sh to deploy the application."
+        echo "You can now run ./scripts/aws/deploy.sh to deploy the application."
     else
         echo "❌ Failed to verify AWS credentials. Please check your configuration."
         exit 1

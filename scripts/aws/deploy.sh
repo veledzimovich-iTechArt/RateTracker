@@ -13,8 +13,8 @@ NC='\033[0m' # No Color
 
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-AWS_DIR="$PROJECT_ROOT/aws"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+AWS_DIR="$PROJECT_ROOT/scripts/aws"
 BACKEND_DIR="$PROJECT_ROOT/backend"
 FRONTEND_DIR="$PROJECT_ROOT/frontend"
 LAMBDA_PACKAGE_DIR="$AWS_DIR/lambda-package"
@@ -61,7 +61,7 @@ fi
 if ! aws_cmd sts get-caller-identity &> /dev/null; then
     if [ -n "$AWS_PROFILE" ]; then
         echo -e "${RED}❌ AWS credentials not configured for profile '$AWS_PROFILE'.${NC}"
-        echo -e "${YELLOW}Run: ./aws/setup-credentials.sh $AWS_PROFILE${NC}"
+        echo -e "${YELLOW}Run: ./scripts/aws/setup-credentials.sh $AWS_PROFILE${NC}"
     else
         echo -e "${RED}❌ AWS credentials not configured. Please run 'aws configure' first.${NC}"
     fi

@@ -32,17 +32,17 @@ backend/
 
 ### 1. Install Dependencies
 ```bash
-./run_tests.sh --install
+./app_tests.sh --install
 ```
 
 ### 2. Run All Tests
 ```bash
-./run_tests.sh
+./app_tests.sh
 ```
 
 ### 3. Run with Coverage
 ```bash
-./run_tests.sh -c
+./app_tests.sh -c
 ```
 
 ## Test Categories
@@ -119,22 +119,22 @@ The test suite uses a separate SQLite database (`test_exchange_rates.db`) that:
 
 ```bash
 # Basic usage
-./run_tests.sh                    # Run all tests
-./run_tests.sh -v                 # Verbose output
-./run_tests.sh -c                 # With coverage report
+./app_tests.sh                    # Run all tests
+./app_tests.sh -v                 # Verbose output
+./app_tests.sh -c                 # With coverage report
 
 # Test categories
-./run_tests.sh -u                 # Unit tests only
-./run_tests.sh -i                 # Integration tests only
-./run_tests.sh -f                 # Skip slow tests
+./app_tests.sh -u                 # Unit tests only
+./app_tests.sh -i                 # Integration tests only
+./app_tests.sh -f                 # Skip slow tests
 
 # Specific tests
-./run_tests.sh -k test_api        # Tests matching keyword
-./run_tests.sh -m database        # Tests with specific marker
+./app_tests.sh -k test_api        # Tests matching keyword
+./app_tests.sh -m database        # Tests with specific marker
 
 # Maintenance
-./run_tests.sh --clean            # Clean test database
-./run_tests.sh --install          # Install dependencies
+./app_tests.sh --clean            # Clean test database
+./app_tests.sh --install          # Install dependencies
 ```
 
 ### Using Pytest Directly
@@ -219,12 +219,12 @@ The test suite provides comprehensive coverage:
 
 1. **Database locked**
    ```bash
-   ./run_tests.sh --clean
+   ./app_tests.sh --clean
    ```
 
 2. **Import errors**
    ```bash
-   ./run_tests.sh --install
+   ./app_tests.sh --install
    ```
 
 3. **Async test issues**
@@ -246,7 +246,7 @@ pytest -v -s --tb=long
 
 If test database issues occur:
 ```bash
-./run_tests.sh --clean
+./app_tests.sh --clean
 ```
 
 ## Continuous Integration

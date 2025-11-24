@@ -125,8 +125,12 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# Get the script directory and project root
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$SCRIPT_DIR"
+
 # Change to backend directory
-cd "$(dirname "$0")/backend"
+cd "$PROJECT_ROOT/backend"
 
 # Install dependencies if requested
 if [ "$INSTALL" = true ]; then

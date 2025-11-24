@@ -9,13 +9,8 @@ from datetime import datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from main import app
-from tests.test_config import get_test_session, create_test_tables, drop_test_tables, cleanup_test_db
 from models import ExchangeRate
 from database import get_db
-
-# Override the database engine for testing
-from database import engine, SessionLocal
-from tests.test_config import get_test_engine
 
 # Create a function to get a fresh test database for each test
 def get_fresh_test_database():

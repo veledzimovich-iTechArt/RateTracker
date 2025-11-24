@@ -24,8 +24,8 @@ The application uses:
 ### 1. Configure AWS Credentials
 
 ```bash
-chmod +x aws/setup-credentials.sh
-./aws/setup-credentials.sh
+chmod +x scripts/aws/setup-credentials.sh
+./scripts/aws/setup-credentials.sh
 ```
 
 Or manually:
@@ -43,8 +43,8 @@ You'll need:
 ### 2. Deploy to AWS
 
 ```bash
-chmod +x aws/deploy.sh
-./aws/deploy.sh
+chmod +x scripts/aws/deploy.sh
+./scripts/aws/deploy.sh
 ```
 
 The deployment script will:
@@ -78,7 +78,7 @@ You can customize the deployment with environment variables:
 ```bash
 export STACK_NAME=my-exchange-tracker
 export AWS_REGION=us-west-2
-./aws/deploy.sh
+./scripts/aws/deploy.sh
 ```
 
 ## Stack Outputs
@@ -102,7 +102,7 @@ Key outputs:
 To update the application after initial deployment:
 
 ```bash
-./aws/deploy.sh
+./scripts/aws/deploy.sh
 ```
 
 The script will update the existing stack.
@@ -170,7 +170,7 @@ aws cloudformation describe-stack-events --stack-name exchange-rate-tracker
 To run locally (with SQLite):
 
 ```bash
-./run.sh
+./app_run.sh
 ```
 
 The application will:

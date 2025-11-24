@@ -72,4 +72,4 @@ fi
 echo "✅ Exchange Rate Tracker stopped successfully!"
 echo ""
 echo "📝 Log files are preserved in the logs/ directory"
-echo "🚀 To start again, run: ./run.sh"
+echo "🚀 To start again, run: ./app_run.sh"

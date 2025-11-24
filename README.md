@@ -51,7 +51,7 @@ cd frontend && npm install && cd ..
 
 3. Start the application:
 ```bash
-./run.sh
+./app_run.sh
 ```
 
 4. Access the application:
@@ -61,12 +61,12 @@ cd frontend && npm install && cd ..
 
 5. Stop the application:
 ```bash
-./stop.sh
+./app_stop.sh
 ```
 
 6. Check application status:
 ```bash
-./status.sh
+./app_status.sh
 ```
 
 ### Manual Setup (Alternative)
@@ -121,11 +121,14 @@ The application uses [exchangerate-api.com](https://exchangerate-api.com/) which
 
 ```
 ReactAI/
-├── aws/                     # AWS deployment files
-│   ├── deploy.sh           # Deployment script
-│   ├── setup-credentials.sh # AWS credentials setup
-│   ├── cloudformation.yaml  # Infrastructure as code
-│   └── README.md           # AWS deployment guide
+├── scripts/                 # Utility scripts
+│   ├── aws/                # AWS deployment files
+│   │   ├── deploy.sh       # Deployment script
+│   │   ├── setup-credentials.sh # AWS credentials setup
+│   │   ├── cloudformation.yaml  # Infrastructure as code
+│   │   └── README.md       # AWS deployment guide
+│   ├── start_backend.sh    # Start backend only
+│   └── start_frontend.sh   # Start frontend only
 ├── backend/
 │   ├── main.py             # FastAPI application
 │   ├── database.py         # Database configuration
@@ -143,9 +146,14 @@ ReactAI/
 │   │   └── index.css       # Global styles
 │   └── package.json
 ├── logs/                    # Application logs (created automatically)
-├── run.sh                   # Start script (local)
-├── stop.sh                  # Stop script (local)
-├── status.sh                # Status check script (local)
+├── scripts/                 # Utility scripts
+│   ├── start_backend.sh    # Start backend only
+│   ├── start_frontend.sh   # Start frontend only
+│   └── tests.sh            # Test runner script
+├── app_run.sh                # Start script (local) - starts both services
+├── app_stop.sh               # Stop script (local)
+├── app_status.sh             # Status check script (local)
+├── app_tests.sh              # Test runner script
 ├── requirements.txt         # Python dependencies (local)
 ├── requirements-lambda.txt  # Python dependencies (AWS Lambda)
 ├── DEPLOYMENT.md           # Deployment guide
@@ -199,10 +207,10 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed deployment instructions.
 Quick deployment:
 ```bash
 # 1. Configure AWS credentials
-./aws/setup-credentials.sh
+./scripts/aws/setup-credentials.sh
 
 # 2. Deploy to AWS
-./aws/deploy.sh
+./scripts/aws/deploy.sh
 ```
 
 The application automatically detects the environment:

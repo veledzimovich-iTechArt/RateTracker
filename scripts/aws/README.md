@@ -25,8 +25,8 @@ This directory contains scripts and templates for deploying the Exchange Rate Tr
 Run the setup script to configure your AWS credentials:
 
 ```bash
-chmod +x aws/setup-credentials.sh
-./aws/setup-credentials.sh
+chmod +x scripts/aws/setup-credentials.sh
+./scripts/aws/setup-credentials.sh
 ```
 
 Or manually configure using:
@@ -46,8 +46,8 @@ You'll need:
 Run the deployment script:
 
 ```bash
-chmod +x aws/deploy.sh
-./aws/deploy.sh
+chmod +x scripts/aws/deploy.sh
+./scripts/aws/deploy.sh
 ```
 
 The script will:
@@ -64,7 +64,7 @@ You can customize the deployment by setting environment variables:
 ```bash
 export STACK_NAME=my-exchange-tracker
 export AWS_REGION=us-west-2
-./aws/deploy.sh
+./scripts/aws/deploy.sh
 ```
 
 ## Local vs Cloud
@@ -85,7 +85,7 @@ If you prefer to deploy manually:
 ```bash
 cd backend
 pip install -r ../requirements-lambda.txt -t .
-zip -r ../aws/lambda-deployment.zip . -x "*.pyc" -x "__pycache__/*"
+zip -r ../scripts/aws/lambda-deployment.zip . -x "*.pyc" -x "__pycache__/*"
 ```
 
 ### 2. Deploy CloudFormation Stack
@@ -93,7 +93,7 @@ zip -r ../aws/lambda-deployment.zip . -x "*.pyc" -x "__pycache__/*"
 ```bash
 aws cloudformation create-stack \
   --stack-name exchange-rate-tracker \
-  --template-body file://aws/cloudformation.yaml \
+  --template-body file://scripts/aws/cloudformation.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --region us-east-1
 ```
@@ -103,7 +103,7 @@ aws cloudformation create-stack \
 ```bash
 aws lambda update-function-code \
   --function-name exchange-rate-tracker-api \
-  --zip-file fileb://aws/lambda-deployment.zip
+  --zip-file fileb://scripts/aws/lambda-deployment.zip
 ```
 
 ### 4. Build and Upload Frontend
@@ -136,7 +136,7 @@ Key outputs:
 To update the application after initial deployment:
 
 ```bash
-./aws/deploy.sh
+./scripts/aws/deploy.sh
 ```
 
 The script will update the existing stack.
