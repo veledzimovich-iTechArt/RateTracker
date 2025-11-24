@@ -107,6 +107,8 @@ def create_test_app():
         try:
             # Calculate time range
             now = datetime.utcnow()
+            from sqlalchemy import func
+
             if period == "1day":
                 start_time = now - timedelta(days=1)
                 # For 1 day, return all individual entries
@@ -116,10 +118,10 @@ def create_test_app():
                     ExchangeRate.to_currency == "PLN"
                 ).order_by(ExchangeRate.timestamp.asc()).all()
 
-            elif period == "1week":
-                start_time = now - timedelta(weeks=1)
-                # For 1 week, group by day and calculate average
-                # Query to get daily averages using SQLite date function
+            elif period in ["1week", "30days"]:
+                days = 7 if period == "1week" else 30
+                start_time = now - timedelta(days=days)
+                # Group by day and calculate average
                 daily_averages = db.query(
                     func.date(ExchangeRate.timestamp).label('date'),
                     func.avg(ExchangeRate.rate).label('avg_rate'),
@@ -135,18 +137,46 @@ def create_test_app():
                 # Convert to ExchangeRate objects
                 rates = []
                 for avg in daily_averages:
-                    # Create a new ExchangeRate object with the average rate
                     rate = ExchangeRate(
-                        id=0,  # Will be set by database
+                        id=0,
                         from_currency="USD",
                         to_currency="PLN",
                         rate=float(avg.avg_rate),
-                        timestamp=avg.first_timestamp  # Use first timestamp of the day
+                        timestamp=avg.first_timestamp
+                    )
+                    rates.append(rate)
+
+            elif period in ["3months", "6months", "1year"]:
+                days = 90 if period == "3months" else (180 if period == "6months" else 365)
+                start_time = now - timedelta(days=days)
+                # Group by month and calculate average
+                monthly_averages = db.query(
+                    func.strftime('%Y-%m', ExchangeRate.timestamp).label('year_month'),
+                    func.avg(ExchangeRate.rate).label('avg_rate'),
+                    func.min(ExchangeRate.timestamp).label('first_timestamp')
+                ).filter(
+                    ExchangeRate.timestamp >= start_time,
+                    ExchangeRate.from_currency == "USD",
+                    ExchangeRate.to_currency == "PLN"
+                ).group_by(
+                    func.strftime('%Y-%m', ExchangeRate.timestamp)
+                ).order_by('year_month').all()
+
+                # Convert to ExchangeRate objects
+                rates = []
+                for avg in monthly_averages:
+                    year, month = map(int, avg.year_month.split('-'))
+                    rate = ExchangeRate(
+                        id=0,
+                        from_currency="USD",
+                        to_currency="PLN",
+                        rate=float(avg.avg_rate),
+                        timestamp=datetime(year, month, 1)
                     )
                     rates.append(rate)
 
             else:
-                raise HTTPException(status_code=400, detail="Invalid period. Use '1day' or '1week'")
+                raise HTTPException(status_code=400, detail="Invalid period. Use '1day', '1week', '30days', '3months', '6months', or '1year'")
 
             return rates
         finally:
@@ -275,6 +305,62 @@ def sample_weekly_rates(test_app_and_session):
                 )
                 rates.append(rate)
                 db.add(rate)
+
+        db.commit()
+        return rates
+    finally:
+        db.close()
+
+@pytest.fixture
+def sample_30day_rates(test_app_and_session):
+    """Create sample exchange rate data spanning 30 days for testing"""
+    _, SessionLocal = test_app_and_session
+    db = SessionLocal()
+    try:
+        rates = []
+        # Create data for exactly 30 days
+        base_time = datetime.utcnow() - timedelta(days=31)
+
+        for i in range(30):
+            # Create multiple rates per day
+            for j in range(2):
+                rate = ExchangeRate(
+                    from_currency="USD",
+                    to_currency="PLN",
+                    rate=4.20 + (i * 0.01) + (j * 0.005),  # Varying rates
+                    timestamp=base_time + timedelta(days=i, hours=j*12)
+                )
+                rates.append(rate)
+                db.add(rate)
+
+        db.commit()
+        return rates
+    finally:
+        db.close()
+
+@pytest.fixture
+def sample_monthly_rates(test_app_and_session):
+    """Create sample exchange rate data spanning multiple months for testing"""
+    _, SessionLocal = test_app_and_session
+    db = SessionLocal()
+    try:
+        rates = []
+        # Create data for 4 months (to cover 3months, 6months, 1year tests)
+        base_time = datetime.utcnow() - timedelta(days=120)
+
+        # Create data for 4 months
+        for month_offset in range(4):
+            # Create multiple rates per month (spread across the month)
+            for day in range(0, 28, 7):  # Every 7 days
+                for hour in [0, 12]:  # Two times per day
+                    rate = ExchangeRate(
+                        from_currency="USD",
+                        to_currency="PLN",
+                        rate=4.20 + (month_offset * 0.05) + (day * 0.001),  # Varying rates
+                        timestamp=base_time + timedelta(days=month_offset*30 + day, hours=hour)
+                    )
+                    rates.append(rate)
+                    db.add(rate)
 
         db.commit()
         return rates

@@ -47,21 +47,21 @@ function App() {
 
     // Convert to string if it's not already
     const timestampStr = String(timestamp).trim();
-    
+
     if (!timestampStr) {
       return null;
     }
 
     // Handle timestamp parsing - add 'Z' if no timezone info
     let safeTimestamp = timestampStr;
-    
+
     // Check if timestamp has timezone indicator
     // ISO 8601 formats: "2025-11-14T07:46:36Z" or "2025-11-14T07:46:36+00:00" or "2025-11-14T07:46:36-05:00"
     // Without timezone: "2025-11-14T07:46:36" or "2025-11-14T07:46:36.123456"
     const endsWithZ = safeTimestamp.endsWith('Z');
     const hasTimezoneOffset = /[+-]\d{2}:?\d{2}$/.test(safeTimestamp);
     const hasTimezone = endsWithZ || hasTimezoneOffset;
-    
+
     // If no timezone, add 'Z' to indicate UTC
     if (!hasTimezone) {
       safeTimestamp = safeTimestamp + 'Z';
@@ -90,7 +90,7 @@ function App() {
       setError(null);
 
       let ratesResponse, latestResponse;
-      
+
       // Fetch both endpoints, handling errors individually
       try {
         ratesResponse = await axios.get(`${API_BASE_URL}/api/exchange-rates?period=${period}`);
@@ -133,7 +133,15 @@ function App() {
         let formattedTime = 'Invalid Date';
         if (parsedDate) {
           try {
-            formattedTime = format(parsedDate, period === '1day' ? 'HH:mm' : 'MMM dd');
+            if (period === '1day') {
+              formattedTime = format(parsedDate, 'HH:mm');
+            } else if (period === '1week' || period === '30days') {
+              formattedTime = format(parsedDate, 'MMM dd');
+            } else if (period === '3months' || period === '6months' || period === '1year') {
+              formattedTime = format(parsedDate, 'MMM yyyy');
+            } else {
+              formattedTime = format(parsedDate, 'MMM dd');
+            }
           } catch (formatError) {
             console.error('Error formatting date:', formatError);
             formattedTime = 'Format Error';
@@ -152,7 +160,7 @@ function App() {
       setLatestRate(latestResponse.data);
     } catch (err) {
       console.error('Error fetching exchange rates:', err);
-      
+
       // For all errors (404, network, etc.), show friendly message
       // Only show different message for server errors (500+)
       if (err.response && err.response.status >= 500) {
@@ -188,7 +196,7 @@ function App() {
     if (payload && payload.length > 0 && payload[0].payload && payload[0].payload.parsedDate) {
       parsedDate = payload[0].payload.parsedDate;
     }
-    
+
     // If not found in payload, try parsing the label (fallback)
     if (!parsedDate) {
       // Check if label is a formatted time (like "10:04") or a timestamp
@@ -199,7 +207,7 @@ function App() {
       }
       parsedDate = safeParseTimestamp(label);
     }
-    
+
     if (!parsedDate) {
       return label || 'Invalid Date';
     }
@@ -207,6 +215,10 @@ function App() {
     try {
       if (selectedPeriod === '1day') {
         return format(parsedDate, 'MMM dd, HH:mm');
+      } else if (selectedPeriod === '1week' || selectedPeriod === '30days') {
+        return format(parsedDate, 'MMM dd, yyyy');
+      } else if (selectedPeriod === '3months' || selectedPeriod === '6months' || selectedPeriod === '1year') {
+        return format(parsedDate, 'MMMM yyyy');
       } else {
         return format(parsedDate, 'MMM dd, yyyy');
       }
@@ -273,6 +285,30 @@ function App() {
           >
             Last 7 Days
           </button>
+          <button
+            className={`period-button ${selectedPeriod === '30days' ? 'active' : ''}`}
+            onClick={() => handlePeriodChange('30days')}
+          >
+            Last 30 Days
+          </button>
+          <button
+            className={`period-button ${selectedPeriod === '3months' ? 'active' : ''}`}
+            onClick={() => handlePeriodChange('3months')}
+          >
+            Last 3 Months
+          </button>
+          <button
+            className={`period-button ${selectedPeriod === '6months' ? 'active' : ''}`}
+            onClick={() => handlePeriodChange('6months')}
+          >
+            Last 6 Months
+          </button>
+          <button
+            className={`period-button ${selectedPeriod === '1year' ? 'active' : ''}`}
+            onClick={() => handlePeriodChange('1year')}
+          >
+            Last Year
+          </button>
         </div>
 
         <div className="chart-container">
@@ -292,7 +328,17 @@ function App() {
                 textAlign: 'center',
                 transition: 'color 0.3s ease'
               }}>
-                Exchange Rate History - {selectedPeriod === '1day' ? 'Last 24 Hours' : 'Last 7 Days'}
+                Exchange Rate History - {(() => {
+                  const periodLabels = {
+                    '1day': 'Last 24 Hours',
+                    '1week': 'Last 7 Days',
+                    '30days': 'Last 30 Days',
+                    '3months': 'Last 3 Months',
+                    '6months': 'Last 6 Months',
+                    '1year': 'Last Year'
+                  };
+                  return periodLabels[selectedPeriod] || 'Historical Data';
+                })()}
               </h3>
               <ResponsiveContainer width="100%" height={400}>
                 <LineChart data={exchangeRates}>

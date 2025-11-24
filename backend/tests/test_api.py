@@ -61,6 +61,99 @@ class TestAPI:
         timestamps = [rate["timestamp"] for rate in data]
         assert timestamps == sorted(timestamps)
 
+    def test_get_exchange_rates_30days_period(self, client: TestClient, sample_30day_rates):
+        """Test getting exchange rates for 30 days period with daily averages"""
+        response = client.get("/api/exchange-rates?period=30days")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have daily averages (up to 30 days)
+        assert len(data) > 0
+        assert len(data) <= 30
+        assert all(rate["from_currency"] == "USD" for rate in data)
+        assert all(rate["to_currency"] == "PLN" for rate in data)
+
+        # Check that rates are ordered by date
+        timestamps = [rate["timestamp"] for rate in data]
+        assert timestamps == sorted(timestamps)
+
+    def test_get_exchange_rates_3months_period(self, client: TestClient, sample_monthly_rates):
+        """Test getting exchange rates for 3 months period with monthly averages"""
+        response = client.get("/api/exchange-rates?period=3months")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have monthly averages (up to 4 months due to fixture data spanning 120 days)
+        assert len(data) > 0
+        assert len(data) <= 4  # May have 4 months if data spans month boundaries
+        assert all(rate["from_currency"] == "USD" for rate in data)
+        assert all(rate["to_currency"] == "PLN" for rate in data)
+
+        # Check that rates are ordered by month
+        timestamps = [rate["timestamp"] for rate in data]
+        assert timestamps == sorted(timestamps)
+
+        # Verify timestamps are on the first day of the month
+        for rate in data:
+            timestamp_str = rate["timestamp"]
+            # Parse ISO format timestamp (handle 'Z' suffix)
+            if timestamp_str.endswith('Z'):
+                timestamp_str = timestamp_str[:-1] + '+00:00'
+            dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            assert dt.day == 1, f"Expected first day of month, got day {dt.day}"
+
+    def test_get_exchange_rates_6months_period(self, client: TestClient, sample_monthly_rates):
+        """Test getting exchange rates for 6 months period with monthly averages"""
+        response = client.get("/api/exchange-rates?period=6months")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have monthly averages (up to 6 months, but fixture has 4 months)
+        assert len(data) > 0
+        assert len(data) <= 6
+        assert all(rate["from_currency"] == "USD" for rate in data)
+        assert all(rate["to_currency"] == "PLN" for rate in data)
+
+        # Check that rates are ordered by month
+        timestamps = [rate["timestamp"] for rate in data]
+        assert timestamps == sorted(timestamps)
+
+        # Verify timestamps are on the first day of the month
+        for rate in data:
+            timestamp_str = rate["timestamp"]
+            if timestamp_str.endswith('Z'):
+                timestamp_str = timestamp_str[:-1] + '+00:00'
+            dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            assert dt.day == 1, f"Expected first day of month, got day {dt.day}"
+
+    def test_get_exchange_rates_1year_period(self, client: TestClient, sample_monthly_rates):
+        """Test getting exchange rates for 1 year period with monthly averages"""
+        response = client.get("/api/exchange-rates?period=1year")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have monthly averages (up to 12 months, but fixture has 4 months)
+        assert len(data) > 0
+        assert len(data) <= 12
+        assert all(rate["from_currency"] == "USD" for rate in data)
+        assert all(rate["to_currency"] == "PLN" for rate in data)
+
+        # Check that rates are ordered by month
+        timestamps = [rate["timestamp"] for rate in data]
+        assert timestamps == sorted(timestamps)
+
+        # Verify timestamps are on the first day of the month
+        for rate in data:
+            timestamp_str = rate["timestamp"]
+            if timestamp_str.endswith('Z'):
+                timestamp_str = timestamp_str[:-1] + '+00:00'
+            dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            assert dt.day == 1, f"Expected first day of month, got day {dt.day}"
+
     def test_get_exchange_rates_invalid_period(self, client: TestClient):
         """Test getting exchange rates with invalid period"""
         response = client.get("/api/exchange-rates?period=invalid")
@@ -272,3 +365,104 @@ class TestAPI:
         # Verify we found both expected averages
         assert len([r for r in rates_found if abs(r - 4.21) < 0.02]) >= 1, f"Expected rate ~4.21, found rates: {rates_found}"
         assert len([r for r in rates_found if abs(r - 4.255) < 0.02]) >= 1, f"Expected rate ~4.255, found rates: {rates_found}"
+
+    def test_30day_averages_calculation(self, client: TestClient, test_db):
+        """Test that 30days period calculates daily averages correctly"""
+        base_time = datetime.utcnow() - timedelta(days=20)
+
+        # Create multiple rates for the same day
+        for i in range(3):
+            rate = ExchangeRate(
+                from_currency="USD",
+                to_currency="PLN",
+                rate=4.20 + i * 0.01,  # 4.20, 4.21, 4.22
+                timestamp=base_time + timedelta(hours=i*8)
+            )
+            test_db.add(rate)
+
+        # Create rates for another day
+        for i in range(2):
+            rate = ExchangeRate(
+                from_currency="USD",
+                to_currency="PLN",
+                rate=4.25 + i * 0.01,  # 4.25, 4.26
+                timestamp=base_time + timedelta(days=1, hours=i*12)
+            )
+            test_db.add(rate)
+
+        test_db.commit()
+
+        response = client.get("/api/exchange-rates?period=30days")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have at least 2 days of data
+        assert len(data) >= 2
+
+        # Verify averages are calculated correctly
+        rates_found = []
+        for item in data:
+            rate = item["rate"]
+            if abs(rate - 4.21) < 0.02:
+                rates_found.append(rate)
+            elif abs(rate - 4.255) < 0.02:
+                rates_found.append(rate)
+
+        assert len([r for r in rates_found if abs(r - 4.21) < 0.02]) >= 1, f"Expected rate ~4.21, found rates: {rates_found}"
+        assert len([r for r in rates_found if abs(r - 4.255) < 0.02]) >= 1, f"Expected rate ~4.255, found rates: {rates_found}"
+
+    def test_monthly_averages_calculation(self, client: TestClient, test_db):
+        """Test that monthly periods calculate monthly averages correctly"""
+        # Create data for 2 different months
+        now = datetime.utcnow()
+        month1_start = datetime(now.year, now.month - 2, 1) if now.month > 2 else datetime(now.year - 1, now.month + 10, 1)
+        month2_start = datetime(now.year, now.month - 1, 1) if now.month > 1 else datetime(now.year - 1, 12, 1)
+
+        # Create multiple rates for month 1
+        for i in range(5):
+            rate = ExchangeRate(
+                from_currency="USD",
+                to_currency="PLN",
+                rate=4.20 + i * 0.01,  # 4.20, 4.21, 4.22, 4.23, 4.24
+                timestamp=month1_start + timedelta(days=i*5, hours=12)
+            )
+            test_db.add(rate)
+
+        # Create multiple rates for month 2
+        for i in range(4):
+            rate = ExchangeRate(
+                from_currency="USD",
+                to_currency="PLN",
+                rate=4.25 + i * 0.01,  # 4.25, 4.26, 4.27, 4.28
+                timestamp=month2_start + timedelta(days=i*6, hours=12)
+            )
+            test_db.add(rate)
+
+        test_db.commit()
+
+        response = client.get("/api/exchange-rates?period=3months")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have at least 2 months of data
+        assert len(data) >= 2
+
+        # Verify timestamps are on the first day of the month
+        for rate in data:
+            timestamp_str = rate["timestamp"]
+            # Parse ISO format timestamp (handle 'Z' suffix)
+            if timestamp_str.endswith('Z'):
+                timestamp_str = timestamp_str[:-1] + '+00:00'
+            dt = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            assert dt.day == 1, f"Expected first day of month, got day {dt.day}"
+
+        # Verify rates are ordered by month
+        def parse_timestamp(ts_str):
+            if ts_str.endswith('Z'):
+                ts_str = ts_str[:-1] + '+00:00'
+            return datetime.fromisoformat(ts_str.replace('Z', '+00:00'))
+
+        timestamps = [parse_timestamp(rate["timestamp"]) for rate in data]
+        assert timestamps == sorted(timestamps)

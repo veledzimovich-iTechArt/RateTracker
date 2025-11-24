@@ -110,7 +110,7 @@ async def root():
     return {"message": "Exchange Rate Tracker API"}
 
 @app.get("/api/exchange-rates", response_model=List[ExchangeRateResponse])
-async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
+async def get_exchange_rates(period: str = "1day"):  # 1day, 1week, 30days, 3months, 6months, 1year
     """Get exchange rates for the specified period"""
     # Calculate time range
     now = datetime.utcnow()
@@ -118,14 +118,22 @@ async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
     if USE_DYNAMODB:
         # Use DynamoDB
         from dynamodb_client import get_exchange_rates
-        import time
+        from collections import defaultdict
 
         if period == "1day":
             start_timestamp = int((now - timedelta(days=1)).timestamp())
         elif period == "1week":
             start_timestamp = int((now - timedelta(weeks=1)).timestamp())
+        elif period == "30days":
+            start_timestamp = int((now - timedelta(days=30)).timestamp())
+        elif period == "3months":
+            start_timestamp = int((now - timedelta(days=90)).timestamp())
+        elif period == "6months":
+            start_timestamp = int((now - timedelta(days=180)).timestamp())
+        elif period == "1year":
+            start_timestamp = int((now - timedelta(days=365)).timestamp())
         else:
-            raise HTTPException(status_code=400, detail="Invalid period. Use '1day' or '1week'")
+            raise HTTPException(status_code=400, detail="Invalid period. Use '1day', '1week', '30days', '3months', '6months', or '1year'")
 
         items = get_exchange_rates("USD", "PLN", start_timestamp)
 
@@ -149,8 +157,8 @@ async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
                     timestamp=datetime.fromtimestamp(int(item['timestamp']))
                 )
                 rates.append(rate)
-        else:  # 1week - group by day
-            from collections import defaultdict
+        elif period in ["1week", "30days"]:
+            # Group by day and calculate daily averages
             daily_rates = defaultdict(list)
             for item in items:
                 dt = datetime.fromtimestamp(int(item['timestamp']))
@@ -173,12 +181,40 @@ async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
                     timestamp=datetime.combine(day, datetime.min.time())
                 )
                 rates.append(rate)
+        elif period in ["3months", "6months", "1year"]:
+            # Group by month and calculate monthly averages
+            monthly_rates = defaultdict(list)
+            for item in items:
+                dt = datetime.fromtimestamp(int(item['timestamp']))
+                # Use year-month as key for grouping
+                month_key = (dt.year, dt.month)
+                # Handle Decimal type for rate
+                rate_value = item['rate']
+                if isinstance(rate_value, Decimal):
+                    rate_value = float(rate_value)
+                else:
+                    rate_value = float(rate_value)
+                monthly_rates[month_key].append(rate_value)
+
+            for (year, month), month_rates in sorted(monthly_rates.items()):
+                avg_rate = sum(month_rates) / len(month_rates)
+                # Use first day of the month for timestamp
+                rate = ExchangeRate(
+                    id=0,
+                    from_currency="USD",
+                    to_currency="PLN",
+                    rate=avg_rate,
+                    timestamp=datetime(year, month, 1)
+                )
+                rates.append(rate)
 
         return rates
     else:
         # Use SQLite
         db = next(get_db())
         try:
+            from sqlalchemy import func, text
+
             if period == "1day":
                 start_time = now - timedelta(days=1)
                 # For 1 day, return all individual entries
@@ -188,12 +224,10 @@ async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
                     ExchangeRate.to_currency == "PLN"
                 ).order_by(ExchangeRate.timestamp.asc()).all()
 
-            elif period == "1week":
-                start_time = now - timedelta(weeks=1)
-                # For 1 week, group by day and calculate average
-                from sqlalchemy import func, text
-
-                # Query to get daily averages using SQLite date function
+            elif period in ["1week", "30days"]:
+                days = 7 if period == "1week" else 30
+                start_time = now - timedelta(days=days)
+                # Group by day and calculate average
                 daily_averages = db.query(
                     func.date(ExchangeRate.timestamp).label('date'),
                     func.avg(ExchangeRate.rate).label('avg_rate'),
@@ -209,18 +243,48 @@ async def get_exchange_rates(period: str = "1day"):  # 1day, 1week
                 # Convert to ExchangeRate objects
                 rates = []
                 for avg in daily_averages:
-                    # Create a new ExchangeRate object with the average rate
                     rate = ExchangeRate(
-                        id=0,  # Will be set by database
+                        id=0,
                         from_currency="USD",
                         to_currency="PLN",
                         rate=float(avg.avg_rate),
-                        timestamp=avg.first_timestamp  # Use first timestamp of the day
+                        timestamp=avg.first_timestamp
+                    )
+                    rates.append(rate)
+
+            elif period in ["3months", "6months", "1year"]:
+                days = 90 if period == "3months" else (180 if period == "6months" else 365)
+                start_time = now - timedelta(days=days)
+                # Group by month and calculate average
+                # SQLite strftime('%Y-%m', timestamp) groups by year-month
+                monthly_averages = db.query(
+                    func.strftime('%Y-%m', ExchangeRate.timestamp).label('year_month'),
+                    func.avg(ExchangeRate.rate).label('avg_rate'),
+                    func.min(ExchangeRate.timestamp).label('first_timestamp')
+                ).filter(
+                    ExchangeRate.timestamp >= start_time,
+                    ExchangeRate.from_currency == "USD",
+                    ExchangeRate.to_currency == "PLN"
+                ).group_by(
+                    func.strftime('%Y-%m', ExchangeRate.timestamp)
+                ).order_by('year_month').all()
+
+                # Convert to ExchangeRate objects
+                rates = []
+                for avg in monthly_averages:
+                    # Parse year_month string (e.g., "2024-11") to create datetime
+                    year, month = map(int, avg.year_month.split('-'))
+                    rate = ExchangeRate(
+                        id=0,
+                        from_currency="USD",
+                        to_currency="PLN",
+                        rate=float(avg.avg_rate),
+                        timestamp=datetime(year, month, 1)
                     )
                     rates.append(rate)
 
             else:
-                raise HTTPException(status_code=400, detail="Invalid period. Use '1day' or '1week'")
+                raise HTTPException(status_code=400, detail="Invalid period. Use '1day', '1week', '30days', '3months', '6months', or '1year'")
 
             return rates
         finally:
