@@ -26,6 +26,8 @@ A real-time exchange rate tracking application built with FastAPI and React that
 - **Axios**: HTTP client for API requests
 - **Date-fns**: Modern JavaScript date utility library
 
+![Screenshot](screenshot.png)
+
 ## Quick Start
 
 ### Prerequisites
