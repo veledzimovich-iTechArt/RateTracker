@@ -43,7 +43,7 @@ cd /Users/aliaksandr/Documents/AWS/ReactAI
 2. Install dependencies:
 ```bash
 # Install Python dependencies
-pip install -r requirements.txt
+pip3 install -r requirements.txt --no-cache-dir
 
 # Install Node.js dependencies
 cd frontend && npm install && cd ..
